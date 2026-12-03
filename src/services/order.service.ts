@@ -1,3 +1,4 @@
+
 import pool from "../config/database.ts";
 import type {
   RowDataPacket,
@@ -19,6 +20,7 @@ export async function createOrder(
   try {
     await connection.beginTransaction();
 
+    // Pastikan toko tersedia dan sudah disetujui admin
     const [shops] = await connection.execute<RowDataPacket[]>(
       `SELECT id
       FROM shops
@@ -41,6 +43,7 @@ export async function createOrder(
       subtotal: number;
     }[] = [];
 
+    // Validasi produk dan stok
     for (const item of data.items) {
       const [products] = await connection.execute<RowDataPacket[]>(
         `SELECT id, name, price, stock, is_available, shop_id
@@ -56,17 +59,21 @@ export async function createOrder(
         throw new Error("PRODUCT_NOT_FOUND");
       }
 
-      if (!product.is_available || Number(product.stock) < item.quantity) {
+      if (
+        !product.is_available ||
+        Number(product.stock) < item.quantity
+      ) {
         throw new Error("INSUFFICIENT_STOCK");
       }
 
-        const unitPrice = Number(product.price);
-        const subtotal = Math.round(unitPrice * 100) * item.quantity / 100;
+      const unitPrice = Number(product.price);
+      const subtotal =
+        Math.round(unitPrice * 100) * item.quantity / 100;
 
-        totalPrice += subtotal;
+      totalPrice += subtotal;
 
       orderItems.push({
-        product_id: product.id,
+        product_id: Number(product.id),
         product_name: product.name,
         quantity: item.quantity,
         unit_price: unitPrice,
@@ -74,6 +81,7 @@ export async function createOrder(
       });
     }
 
+    // Buat pesanan
     const orderCode = generateOrderCode();
 
     const [orderResult] = await connection.execute<ResultSetHeader>(
@@ -97,13 +105,14 @@ export async function createOrder(
         data.recipient_phone,
         data.delivery_type,
         data.delivery_type === "delivery"
-        ? data.delivery_address ?? null
-        : null,
+          ? data.delivery_address ?? null
+          : null,
         data.notes ?? null,
         totalPrice
       ]
     );
 
+    // Simpan item pesanan dan kurangi stok
     for (const item of orderItems) {
       await connection.execute(
         `INSERT INTO order_items (
@@ -128,8 +137,8 @@ export async function createOrder(
         `UPDATE products
         SET stock = stock - ?,
             is_available = CASE
-                WHEN stock <= 0 THEN FALSE
-                ELSE TRUE
+              WHEN stock - ? <= 0 THEN FALSE
+              ELSE TRUE
             END
         WHERE id = ? AND shop_id = ?`,
         [
@@ -198,7 +207,9 @@ export async function getOrderDetail(
     : "s.owner_id = ?";
 
   const [orders] = await pool.execute<RowDataPacket[]>(
-    `SELECT o.*, s.shop_name
+    `SELECT
+      o.*,
+      s.shop_name
     FROM orders o
     JOIN shops s ON o.shop_id = s.id
     WHERE o.id = ? AND ${ownershipCondition}`,
@@ -210,9 +221,17 @@ export async function getOrderDetail(
   }
 
   const [items] = await pool.execute<RowDataPacket[]>(
-    `SELECT id, product_id, product_name, quantity, unit_price, subtotal
-    FROM order_items
-    WHERE order_id = ?`,
+    `SELECT
+      oi.id,
+      oi.product_id,
+      oi.product_name,
+      oi.quantity,
+      oi.unit_price,
+      oi.subtotal,
+      p.image_url
+    FROM order_items oi
+    LEFT JOIN products p ON oi.product_id = p.id
+    WHERE oi.order_id = ?`,
     [orderId]
   );
 
@@ -240,7 +259,10 @@ export async function updateOrderStatus(
 
     // Cari pesanan milik toko owner
     const [orders] = await connection.execute<RowDataPacket[]>(
-      `SELECT o.id, o.status, o.delivery_type
+      `SELECT
+        o.id,
+        o.status,
+        o.delivery_type
       FROM orders o
       JOIN shops s ON o.shop_id = s.id
       WHERE o.id = ? AND s.owner_id = ?
@@ -254,7 +276,7 @@ export async function updateOrderStatus(
       throw new Error("ORDER_NOT_FOUND");
     }
 
-    // Aturan perubahan status
+    // Aturan perubahan status pesanan
     const allowedTransitions: Record<string, string[]> = {
       pending: ["confirmed", "cancelled"],
       confirmed: ["processing", "cancelled"],
@@ -295,10 +317,11 @@ export async function updateOrderStatus(
       }
     }
 
-    // Simpan status baru
+    // Simpan status pesanan
     await connection.execute(
       `UPDATE orders
-      SET status = ?, updated_at = CURRENT_TIMESTAMP
+      SET status = ?,
+          updated_at = CURRENT_TIMESTAMP
       WHERE id = ?`,
       [newStatus, orderId]
     );

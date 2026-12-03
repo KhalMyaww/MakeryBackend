@@ -3,7 +3,7 @@ import type { Request, Response } from "express";
 import {
   createProductSchema,
   updateProductSchema
-} from "../schemas/product.schema.ts";
+} from "../schemas/products.schema.ts";
 
 import {
   getAllProducts,
@@ -92,6 +92,9 @@ export async function createProductController(
         errors: validation.error.flatten().fieldErrors
       });
     }
+
+    console.log("PRICE DARI REQUEST:", req.body.price);
+    console.log("PRICE SETELAH VALIDASI:", validation.data.price);
 
     const product = await createProduct(req.user!.id, validation.data);
 

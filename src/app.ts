@@ -30,5 +30,17 @@ app.use("/api/comparisons", comparisonRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use("/api/admin", adminRoutes);
 app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.use((
+  error: any,
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) => {
+  console.error("GLOBAL ERROR:", error);
+
+  return res.status(error.status || 500).json({
+    message: error.message || "Terjadi kesalahan pada server"
+  });
+});
 
 export default app;

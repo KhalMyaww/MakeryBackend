@@ -4,7 +4,7 @@ import type { RowDataPacket, ResultSetHeader } from "mysql2";
 import type {
   CreateProductInput,
   UpdateProductInput
-} from "../schemas/product.schema.ts";
+} from "../schemas/products.schema.ts";
 
 export async function getAllProducts() {
   const [rows] = await pool.execute<RowDataPacket[]>(

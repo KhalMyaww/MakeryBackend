@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import { authenticate } from "../middlewares/auth.middleware.ts";
 import { authorize } from "../middlewares/role.middleware.ts";
@@ -36,10 +37,14 @@ const router = Router();
  *                 type: string
  *                 format: binary
  *     responses:
- *       200:
+ *       201:
  *         description: Gambar berhasil diupload
  *       400:
  *         description: File tidak valid
+ *       401:
+ *         description: Belum login
+ *       403:
+ *         description: Bukan pemilik toko
  */
 router.post(
   "/product-image",
@@ -70,9 +75,11 @@ router.post(
  *                 format: binary
  *     responses:
  *       200:
- *         description: Foto profil berhasil diupload
+ *         description: Foto profil berhasil diperbarui
  *       400:
  *         description: File tidak valid
+ *       401:
+ *         description: Belum login
  */
 router.post(
   "/profile-image",
