@@ -1,16 +1,11 @@
+import "express-serve-static-core";
 
-declare global {
-  namespace Express {
-    interface User {
+declare module "express-serve-static-core" {
+  interface Request {
+    user?: {
       id: number;
       email: string;
       role: "customer" | "owner" | "admin";
-    }
-
-    interface Request {
-      user?: User;
-    }
+    };
   }
 }
-
-export {};
